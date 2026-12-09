@@ -1,7 +1,7 @@
 // 입간판 화면 설정 — 바꿀 일이 있으면 이 파일만 고치면 됩니다.
 window.SIGNAGE_CONFIG = {
   // 배너 일정 데이터 주소 (Apps Script 웹앱 /exec 주소). 비워두면 banners.json 파일을 사용합니다.
-  bannerApi: '',
+  bannerApi: 'https://script.google.com/macros/s/AKfycbzoAc9KhGyqlTI3koZmXUCMTlg8oo9CvkJ7LTC8tlBfym_Uu4iOVcQl1Kg28A9Tg3cnDw/exec',
 
   // 배너 데이터를 다시 확인하는 간격 (분)
   refreshMinutes: 5,
