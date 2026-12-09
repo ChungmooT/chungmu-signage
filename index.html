@@ -91,11 +91,19 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  function isToday(b) {
-    const t = todayStr();
+  // 배너 표시 규칙
+  //  - 시작일 ~ 종료일 전날: 하루 종일 표시
+  //  - 종료일: 운영 종료시각(endTime) + 여유시간(bannerGraceMinutes, 기본 60분)까지 표시
+  //  - endTime이 없으면 종료일 하루 종일 표시
+  function isActive(b) {
+    const now = new Date(), t = todayStr();
     const start = String(b.start || '').slice(0, 10);
     const end = String(b.end || b.start || '').slice(0, 10);
-    return start && start <= t && t <= end;
+    if (!start || t < start || t > end) return false;
+    if (t < end || !b.endTime) return true;
+    const [hh, mm] = String(b.endTime).split(':').map(Number);
+    const cutoff = new Date(now); cutoff.setHours(hh, (mm || 0) + (C.bannerGraceMinutes ?? 60), 0, 0);
+    return now < cutoff;
   }
 
   // ---------- 데이터 불러오기 ----------
@@ -121,7 +129,7 @@
 
   // ---------- 화면 전환 ----------
   function apply(list) {
-    let todays = list.filter(b => b && b.image && isToday(b));
+    let todays = list.filter(b => b && b.image && isActive(b));
     if (params.get('mode') === 'banner' && !todays.length) {
       todays = [{ title: '테스트 배너', image: 'assets/test-banner.jpg' }];
     }

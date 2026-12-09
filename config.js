@@ -9,6 +9,9 @@ window.SIGNAGE_CONFIG = {
   // 같은 날 배너가 여러 장일 때 한 장당 보여주는 시간 (초)
   bannerSeconds: 10,
 
+  // 운영 종료 후 배너를 더 보여주는 시간 (분). 종료 14:00 + 60분 → 15:00에 상시 화면으로 전환
+  bannerGraceMinutes: 60,
+
   // 상시 화면 구성
   topImage: 'assets/top.jpg',       // 위 이미지 (1080×384)
   bottomImage: 'assets/bottom.jpg', // 아래 이미지 (1080×364)

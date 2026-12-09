@@ -1,8 +1,10 @@
 [
   {
-    "title": "예시 배너 (날짜가 지나서 표시되지 않음)",
+    "title": "예시: 독도·서해섬 주권 과정 1기 (날짜가 지나서 표시되지 않음)",
     "start": "2026-01-01",
-    "end": "2026-01-02",
-    "image": "assets/example-banner.jpg"
+    "end": "2026-01-01",
+    "startTime": "09:50",
+    "endTime": "14:00",
+    "image": "assets/test-banner.jpg"
   }
 ]
