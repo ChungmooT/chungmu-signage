@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#0B2557; --blue:#1747A6; --teal:#12806A; --line:#E3E8F0; --bg:#F5F7FB; --ink:#1A1F2B; --sub:#6B7385; --red:#D64545; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Noto Sans KR',sans-serif; background:var(--bg); color:var(--ink); font-size:15px; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:8px; padding:9px 16px; background:var(--blue); color:#fff; font-weight:700; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+  button.danger { background:#fff; color:var(--red); border:1px solid #F0C9C9; }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; width:100%; }
+  label { display:block; font-size:13px; color:var(--sub); margin:0 0 4px; font-weight:500; }
+  label b { color:var(--red); font-weight:700; }
+  .hidden { display:none !important; }
+
+  header { background:var(--navy); color:#fff; padding:0 24px; display:flex; align-items:center; gap:28px; height:60px; }
+  header h1 { font-size:18px; margin:0; font-weight:900; }
+  nav { display:flex; gap:4px; }
+  nav a { color:#C9D4EA; text-decoration:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer; }
+  nav a.on { background:rgba(255,255,255,.14); color:#fff; }
+  header .right { margin-left:auto; font-size:13px; color:#C9D4EA; }
+  main { max-width:1200px; margin:24px auto; padding:0 20px; }
+
+  /* 로그인 */
+  #login { min-height:100vh; display:flex; align-items:center; justify-content:center; }
+  #login .box { background:#fff; padding:40px; border-radius:16px; box-shadow:0 10px 40px rgba(11,37,87,.1); width:340px; text-align:center; }
+  #login h2 { margin:0 0 6px; color:var(--navy); }
+  #login p { color:var(--sub); margin:0 0 24px; font-size:14px; }
+  #login input { text-align:center; font-size:20px; letter-spacing:6px; margin-bottom:12px; }
+  #login button { width:100%; padding:12px; }
+  .err { color:var(--red); font-size:13px; min-height:18px; margin-top:8px; }
+
+  /* 달력 */
+  .cal-head { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .cal-head h2 { margin:0; font-size:22px; min-width:150px; }
+  .cal-head .sp { flex:1; }
+  .cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .cal .dow { padding:10px; text-align:center; font-size:13px; font-weight:700; color:var(--sub); border-bottom:1px solid var(--line); background:#FAFBFD; }
+  .cal .dow:first-child, .cal .day.sun .num { color:var(--red); }
+  .cal .dow:last-child, .cal .day.sat .num { color:var(--blue); }
+  .cal .day { min-height:118px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:6px; cursor:pointer; position:relative; }
+  .cal .day:nth-child(7n) { border-right:0; }
+  .cal .day:hover { background:#F7FAFF; }
+  .cal .day.other { background:#FBFBFC; }
+  .cal .day.other .num { opacity:.35; }
+  .cal .day.today .num { background:var(--blue); color:#fff; border-radius:50%; }
+  .cal .num { display:inline-flex; width:26px; height:26px; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+  .cal .day .add { position:absolute; right:8px; top:6px; color:var(--blue); font-size:20px; opacity:0; }
+  .cal .day:hover .add { opacity:.7; }
+  .chip { display:block; margin-top:3px; padding:3px 6px; border-radius:6px; font-size:12px; line-height:1.35; background:#E8F0FD; color:var(--navy); border-left:3px solid var(--blue);
+          white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chip.upload { background:#E8F6F2; border-left-color:var(--teal); }
+  .chip:hover { filter:brightness(.95); }
+
+  /* 모달 */
+  .modal { position:fixed; inset:0; background:rgba(10,20,40,.45); display:flex; align-items:flex-start; justify-content:center; padding:30px 16px; overflow:auto; z-index:10; }
+  .sheet { background:#fff; border-radius:16px; width:min(980px,100%); padding:24px 26px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  .sheet h3 { margin:0 0 18px; font-size:20px; color:var(--navy); }
+  .two { display:grid; grid-template-columns: 1fr 300px; gap:26px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; }
+  .grid .full { grid-column:1 / -1; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px 14px; }
+  .actions { display:flex; gap:8px; margin-top:20px; }
+  .actions .sp { flex:1; }
+  .preview { width:270px; aspect-ratio:9/16; border-radius:10px; border:1px solid var(--line); background:#EEF2F8; display:block; }
+  .hint { font-size:12px; color:var(--sub); margin-top:6px; line-height:1.5; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border-radius:0; background:#fff; color:var(--sub); font-weight:500; }
+  .seg button.on { background:var(--blue); color:#fff; font-weight:700; }
+
+  /* 프로그램 */
+  .plist { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px; }
+  .pcard { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; }
+  .pcard:hover { box-shadow:0 6px 20px rgba(11,37,87,.1); }
+  .pcard .thumb { aspect-ratio:9/16; background:#EEF2F8 center/cover no-repeat; }
+  .pcard .name { padding:10px 12px; font-weight:700; }
+  .pcard.new { display:flex; align-items:center; justify-content:center; color:var(--blue); font-weight:700; min-height:200px; border:2px dashed #C9D6EE; }
+  .editor-wrap { position:relative; width:360px; }
+  .editor-wrap canvas { width:360px; display:block; border-radius:10px; border:1px solid var(--line); }
+  .fbox { position:absolute; border:2px dashed #FF8A00; background:rgba(255,138,0,.10); cursor:move; }
+  .fbox.sel { border-style:solid; background:rgba(255,138,0,.2); }
+  .fbox span { position:absolute; left:2px; top:-20px; font-size:11px; background:#FF8A00; color:#fff; padding:1px 6px; border-radius:4px; white-space:nowrap; }
+  .fbox i { position:absolute; right:-6px; bottom:-6px; width:12px; height:12px; background:#FF8A00; border-radius:2px; cursor:nwse-resize; }
+  table.fields { width:100%; border-collapse:collapse; font-size:13px; }
+  table.fields th, table.fields td { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  table.fields input, table.fields select { padding:5px 6px; }
+  table.fields tr.sel { background:#FFF6EC; }
+
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px; max-width:520px; margin-bottom:18px; }
+  .card h3 { margin:0 0 14px; }
+  #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-size:14px; z-index:30; }
+  #busy { position:fixed; inset:0; background:rgba(255,255,255,.55); display:flex; align-items:center; justify-content:center; z-index:20; font-weight:700; color:var(--navy); }
+</style>
+</head>
+<body>
+
+<!-- ============ 로그인 ============ -->
+<section id="login">
+  <div class="box">
+    <h2>입간판 배너 관리</h2>
+    <p>충무교육원 1층 입간판</p>
+    <input id="pw" type="password" inputmode="numeric" placeholder="비밀번호" autocomplete="current-password">
+    <button id="loginBtn">들어가기</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</section>
+
+<!-- ============ 앱 ============ -->
+<section id="app" class="hidden">
+  <header>
+    <h1>입간판 배너 관리</h1>
+    <nav>
+      <a data-tab="calendar" class="on">달력</a>
+      <a data-tab="programs">프로그램</a>
+      <a data-tab="settings">설정</a>
+    </nav>
+    <div class="right">충무교육원</div>
+  </header>
+
+  <main>
+    <div id="tab-calendar">
+      <div class="cal-head">
+        <button class="ghost" id="prevM">‹</button>
+        <h2 id="monthTitle"></h2>
+        <button class="ghost" id="nextM">›</button>
+        <button class="ghost" id="todayBtn">오늘</button>
+        <div class="sp"></div>
+        <button id="newEventBtn">+ 배너 등록</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <p class="hint">날짜를 누르면 그날 배너를 등록합니다. 등록된 배너를 누르면 수정·삭제할 수 있습니다.<br>
+        입간판에는 시작일 아침부터 종료일 운영 종료 1시간 후까지 배너가 나오고, 그 외 시간에는 상시 화면이 나옵니다.</p>
+    </div>
+
+    <div id="tab-programs" class="hidden">
+      <div class="cal-head"><h2>프로그램</h2><div class="sp"></div></div>
+      <div class="plist" id="plist"></div>
+      <p class="hint">프로그램마다 배너 템플릿(1080×1920 PNG 권장)을 올리고 글자 칸 위치를 정해 두면, 배너 등록 때 프로그램만 고르면 배너가 자동으로 만들어집니다.</p>
+    </div>
+
+    <div id="tab-settings" class="hidden">
+      <div class="card">
+        <h3>비밀번호 변경</h3>
+        <div class="grid">
+          <div class="full"><label>현재 비밀번호</label><input type="password" id="oldPw"></div>
+          <div><label>새 비밀번호</label><input type="password" id="newPw"></div>
+          <div><label>새 비밀번호 확인</label><input type="password" id="newPw2"></div>
+        </div>
+        <div class="actions"><button id="changePwBtn">변경</button></div>
+      </div>
+      <div class="card">
+        <h3>입간판 화면</h3>
+        <p class="hint" style="margin:0">입간판에 나가는 화면: <a href="https://chungmoot.github.io/chungmu-signage/?debug" target="_blank">chungmoot.github.io/chungmu-signage</a><br>
+          배너를 등록하면 입간판에는 5분 안에 반영됩니다.</p>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ============ 배너 등록 창 ============ -->
+<div class="modal hidden" id="eventModal">
+  <div class="sheet">
+    <h3 id="evTitle">배너 등록</h3>
+    <div class="two">
+      <div>
+        <div class="grid">
+          <div class="full"><label>배너 만들기</label>
+            <div class="seg" id="modeSeg"><button data-mode="template" class="on">프로그램 템플릿으로 자동 생성</button><button data-mode="upload">직접 만든 배너 올리기</button></div>
+          </div>
+          <div class="full" id="programRow"><label>프로그램 <b>*</b></label><select id="evProgram"></select></div>
+          <div class="full hidden" id="uploadRow"><label>배너 이미지 <b>*</b></label><input type="file" id="evFile" accept="image/*">
+            <div class="hint">세로형 1080×1920 크기가 가장 좋습니다. 비율이 다르면 남는 부분을 흐린 배경으로 채웁니다.</div></div>
+          <div class="hidden" id="uploadNameRow"><label>프로그램명 <b>*</b></label><input id="evProgramName"></div>
+          <div><label>기수</label><input id="evCohort" type="number" min="1" placeholder="예: 13"></div>
+          <div class="row3 full">
+            <div><label>시작일 <b>*</b></label><input type="date" id="evStart"></div>
+            <div><label>종료일 <b>*</b></label><input type="date" id="evEnd"></div>
+            <div></div>
+          </div>
+          <div><label>운영 시작 <b>*</b></label><input type="time" id="evStartTime" value="09:50"></div>
+          <div><label>운영 종료 <b>*</b></label><input type="time" id="evEndTime" value="14:00"></div>
+          <div class="full"><label>장소 <b>*</b></label><input id="evPlace" placeholder="예: 충무교육원 강당과 독도체험관"></div>
+          <div class="full"><label>학교명 <b>*</b></label><input id="evSchool" placeholder="예: 채운초등학교"></div>
+          <div class="row3 full">
+            <div><label>학년 <b>*</b></label><input id="evGrade" placeholder="예: 5·6학년"></div>
+            <div><label>대상</label><select id="evAudience"><option>학생</option><option>교원</option><option>학부모</option><option value="">(표시 안 함)</option></select></div>
+            <div><label>인원 <b>*</b></label><input id="evCount" type="number" min="1" placeholder="25"></div>
+          </div>
+          <div class="full"><label>담당자명 <b>*</b></label><input id="evManager" placeholder="배너에는 표시되지 않습니다"></div>
+        </div>
+        <div class="err" id="evErr"></div>
+      </div>
+      <div>
+        <label>미리보기</label>
+        <canvas id="evPreview" class="preview" width="1080" height="1920"></canvas>
+        <div class="hint" id="evPreviewHint"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="danger hidden" id="evDelete">삭제</button>
+      <button class="ghost" id="evDownload">이미지 저장</button>
+      <div class="sp"></div>
+      <button class="ghost" id="evCancel">닫기</button>
+      <button id="evSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 프로그램 편집 창 ============ -->
+<div class="modal hidden" id="progModal">
+  <div class="sheet">
+    <h3 id="pgTitle">프로그램 추가</h3>
+    <div class="two" style="grid-template-columns:1fr 360px">
+      <div>
+        <div class="grid">
+          <div class="full"><label>프로그램 이름 <b>*</b></label><input id="pgName" placeholder="예: 2027 독도·서해섬 주권 과정"></div>
+          <div class="full"><label>장소 기본값</label><input id="pgPlace" placeholder="예: 충무교육원 강당과 독도체험관"></div>
+          <div class="full"><label>템플릿 이미지 <b>*</b></label><input type="file" id="pgFile" accept="image/png,image/jpeg">
+            <div class="hint">기수·일시·장소·대상 글자를 지운 빈 템플릿을 올려주세요. 오른쪽 미리보기에서 주황색 상자를 끌어 글자 위치를, 모서리를 끌어 크기를 정합니다.</div></div>
+        </div>
+        <table class="fields" style="margin-top:16px">
+          <thead><tr><th>사용</th><th>칸</th><th>글자 크기</th><th>굵기</th><th>색</th><th>정렬</th></tr></thead>
+          <tbody id="pgFields"></tbody>
+        </table>
+        <div class="err" id="pgErr"></div>
+      </div>
+      <div>
+        <div class="editor-wrap" id="editorWrap"><canvas id="pgCanvas" width="1080" height="1920"></canvas></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="danger hidden" id="pgDelete">삭제</button>
+      <div class="sp"></div>
+      <button class="ghost" id="pgCancel">닫기</button>
+      <button id="pgSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<div id="busy" class="hidden">처리 중…</div>
+<div id="toast" class="hidden"></div>
+
+<script>
+/* ================================================================ 공통 */
+const $ = (id) => document.getElementById(id);
+const W = 1080, H = 1920, FONT = '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+const DOW = ['일','월','화','수','목','금','토'];
+const FIELD_DEFS = [
+  { key:'cohort', label:'기수' }, { key:'when', label:'일시' }, { key:'place', label:'장소' }, { key:'who', label:'대상' }
+];
+// 기본 글자 칸 위치 (2027 독도·서해섬 템플릿 기준)
+const DEFAULT_FIELDS = [
+  { key:'cohort', enabled:true, x:395, y:682, w:290, h:104, align:'center', size:64, weight:900, color:'#FFFFFF' },
+  { key:'when',   enabled:true, x:218, y:870, w:752, h:118, align:'left', size:48, weight:700, color:'#1A1F2B' },
+  { key:'place',  enabled:true, x:218, y:1018, w:752, h:118, align:'left', size:48, weight:700, color:'#1A1F2B' },
+  { key:'who',    enabled:true, x:218, y:1166, w:752, h:118, align:'left', size:48, weight:700, color:'#1A1F2B' }
+];
+const SAMPLE = { cohort:'13', startDate:'2027-04-15', endDate:'2027-04-15', startTime:'09:50', endTime:'14:00',
+                 place:'충무교육원 강당과 독도체험관', school:'○○초등학교', grade:'5·6학년', audience:'학생', count:'25' };
+
+let token = null;
+try { token = sessionStorage.getItem('signageToken'); } catch (e) {}
+let programs = [];
+const templateCache = new Map();
+
+function run(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(err => {
+      const msg = (err && err.message) || String(err);
+      if (msg.includes('LOGIN_REQUIRED')) { logout(); reject(new Error('다시 로그인해 주세요.')); }
+      else reject(new Error(msg.replace(/^Exception:\s*/, '').replace(/^Error:\s*/, '')));
+    })[fn](...args);
+  });
+}
+function busy(on) { $('busy').classList.toggle('hidden', !on); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2600); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseYmd(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function loadImage(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+
+/* ================================================================ 로그인 */
+async function doLogin() {
+  $('loginErr').textContent = '';
+  try {
+    busy(true);
+    token = await run('login', $('pw').value);
+    try { sessionStorage.setItem('signageToken', token); } catch (e) {}
+    await enterApp();
+  } catch (e) { $('loginErr').textContent = e.message; }
+  finally { busy(false); }
+}
+function logout() {
+  token = null; try { sessionStorage.removeItem('signageToken'); } catch (e) {}
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+}
+async function enterApp() {
+  programs = await run('getPrograms', token);
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  renderCalendar(); renderPrograms();
+}
+$('loginBtn').onclick = doLogin;
+$('pw').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+
+document.querySelectorAll('nav a').forEach(a => a.onclick = () => {
+  document.querySelectorAll('nav a').forEach(x => x.classList.toggle('on', x === a));
+  ['calendar', 'programs', 'settings'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== a.dataset.tab));
+});
+
+/* ================================================================ 배너 그리기 */
+function fmtTime(t) { if (!t) return ''; const [h, m] = t.split(':'); return Number(h) + ':' + m; }
+function fmtDate(d, withYear) { return (withYear ? d.getFullYear() + '. ' : '') + (d.getMonth() + 1) + '. ' + d.getDate() + '.(' + DOW[d.getDay()] + ')'; }
+function fieldText(key, v) {
+  if (key === 'cohort') return v.cohort ? '(' + v.cohort + '기)' : '';
+  if (key === 'place') return v.place || '';
+  if (key === 'who') return [v.school, v.grade, v.audience, v.count ? v.count + '명' : ''].filter(Boolean).join(' ');
+  if (key === 'when') {
+    if (!v.startDate) return '';
+    const s = parseYmd(v.startDate), e = parseYmd(v.endDate || v.startDate);
+    const time = v.startTime && v.endTime ? ' ' + fmtTime(v.startTime) + ' ~ ' + fmtTime(v.endTime) : '';
+    if (ymd(s) === ymd(e)) return fmtDate(s, true) + time;
+    return fmtDate(s, true) + ' ~ ' + fmtDate(e, s.getFullYear() !== e.getFullYear());
+  }
+  return '';
+}
+async function ensureFonts() {
+  try { await Promise.all(['400', '700', '900'].map(w => document.fonts.load(w + ' 40px "Noto Sans KR"', '가나다123'))); } catch (e) {}
+}
+function drawTemplate(ctx, img) {
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const r = img.width / img.height, R = W / H;
+  if (Math.abs(r - R) < 0.02) { ctx.drawImage(img, 0, 0, W, H); return; }
+  // 비율이 다르면: 흐린 배경 + 가운데 전체 표시
+  ctx.save(); ctx.filter = 'blur(40px) brightness(.9)';
+  const cs = Math.max(W / img.width, H / img.height);
+  ctx.drawImage(img, (W - img.width * cs) / 2, (H - img.height * cs) / 2, img.width * cs, img.height * cs);
+  ctx.restore();
+  const s = Math.min(W / img.width, H / img.height);
+  ctx.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
+}
+function drawFields(ctx, fields, values) {
+  fields.forEach(f => {
+    if (f.enabled === false) return;
+    const text = fieldText(f.key, values); if (!text) return;
+    let size = f.size;
+    ctx.font = f.weight + ' ' + size + 'px ' + FONT;
+    while (ctx.measureText(text).width > f.w && size > 12) { size -= 1; ctx.font = f.weight + ' ' + size + 'px ' + FONT; }
+    ctx.fillStyle = f.color; ctx.textBaseline = 'middle'; ctx.textAlign = f.align;
+    const x = f.align === 'center' ? f.x + f.w / 2 : f.align === 'right' ? f.x + f.w : f.x;
+    ctx.fillText(text, x, f.y + f.h / 2 + size * 0.04);
+  });
+}
+async function templateImage(programId) {
+  if (!templateCache.has(programId)) templateCache.set(programId, await run('getTemplate', token, programId));
+  return loadImage(templateCache.get(programId));
+}
+
+/* ================================================================ 달력 */
+let viewMonth = new Date(); viewMonth.setDate(1);
+let monthEvents = [];
+$('prevM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() - 1); renderCalendar(); };
+$('nextM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() + 1); renderCalendar(); };
+$('todayBtn').onclick = () => { viewMonth = new Date(); viewMonth.setDate(1); renderCalendar(); };
+$('newEventBtn').onclick = () => openEvent(null, ymd(new Date()));
+
+async function renderCalendar() {
+  const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
+  $('monthTitle').textContent = y + '년 ' + (m + 1) + '월';
+  const first = new Date(y, m, 1), start = new Date(first); start.setDate(1 - first.getDay());
+  const days = []; for (let i = 0; i < 42; i++) { const d = new Date(start); d.setDate(start.getDate() + i); days.push(d); }
+  try { monthEvents = await run('getEvents', token, ymd(days[0]), ymd(days[41])); } catch (e) { toast(e.message); monthEvents = []; }
+  const today = ymd(new Date());
+  const cal = $('cal'); cal.innerHTML = DOW.map(d => '<div class="dow">' + d + '</div>').join('');
+  days.forEach(d => {
+    const key = ymd(d);
+    const cell = document.createElement('div');
+    cell.className = 'day' + (d.getMonth() !== m ? ' other' : '') + (key === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : '');
+    cell.innerHTML = '<span class="num">' + d.getDate() + '</span><span class="add">+</span>';
+    monthEvents.filter(ev => ev.startDate <= key && key <= ev.endDate).forEach(ev => {
+      const c = document.createElement('span');
+      c.className = 'chip' + (ev.mode === 'upload' ? ' upload' : '');
+      c.textContent = (ev.programName || '배너') + (ev.cohort ? ' ' + ev.cohort + '기' : '') + (ev.school ? ' · ' + ev.school : '');
+      c.title = c.textContent + ' (' + fmtTime(ev.startTime) + '~' + fmtTime(ev.endTime) + ', 담당 ' + ev.manager + ')';
+      c.onclick = (e) => { e.stopPropagation(); openEvent(ev); };
+      cell.appendChild(c);
+    });
+    cell.onclick = () => openEvent(null, key);
+    cal.appendChild(cell);
+  });
+}
+
+/* ================================================================ 배너 등록 창 */
+let evState = { id: null, mode: 'template', uploadDataUrl: null, existingMode: null };
+const evInputs = ['evCohort','evStart','evEnd','evStartTime','evEndTime','evPlace','evSchool','evGrade','evAudience','evCount','evManager','evProgramName'];
+
+function evValues() {
+  return { cohort: $('evCohort').value.trim(), startDate: $('evStart').value, endDate: $('evEnd').value || $('evStart').value,
+    startTime: $('evStartTime').value, endTime: $('evEndTime').value, place: $('evPlace').value.trim(),
+    school: $('evSchool').value.trim(), grade: $('evGrade').value.trim(), audience: $('evAudience').value,
+    count: $('evCount').value.trim(), manager: $('evManager').value.trim() };
+}
+function setMode(mode) {
+  evState.mode = mode;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('programRow').classList.toggle('hidden', mode !== 'template');
+  $('uploadRow').classList.toggle('hidden', mode !== 'upload');
+  $('uploadNameRow').classList.toggle('hidden', mode !== 'upload');
+  updatePreview();
+}
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+async function openEvent(ev, date) {
+  $('evErr').textContent = '';
+  const sel = $('evProgram');
+  sel.innerHTML = programs.length ? programs.map(p => '<option value="' + p.id + '">' + p.name + '</option>').join('')
+                                  : '<option value="">(먼저 프로그램 탭에서 프로그램을 등록하세요)</option>';
+  evState = { id: ev ? ev.id : null, mode: 'template', uploadDataUrl: null, existingMode: ev ? ev.mode : null };
+  $('evFile').value = '';
+  $('evTitle').textContent = ev ? '배너 수정' : '배너 등록';
+  $('evDelete').classList.toggle('hidden', !ev);
+  const v = ev || { startDate: date, endDate: date, startTime: '09:50', endTime: '14:00', audience: '학생' };
+  $('evCohort').value = v.cohort || ''; $('evStart').value = v.startDate || ''; $('evEnd').value = v.endDate || '';
+  $('evStartTime').value = v.startTime || ''; $('evEndTime').value = v.endTime || '';
+  $('evPlace').value = v.place || ''; $('evSchool').value = v.school || ''; $('evGrade').value = v.grade || '';
+  $('evAudience').value = v.audience === undefined ? '학생' : v.audience; $('evCount').value = v.count || '';
+  $('evManager').value = v.manager || ''; $('evProgramName').value = v.programName || '';
+  if (ev && ev.programId && programs.some(p => p.id === ev.programId)) sel.value = ev.programId;
+  if (!ev) {
+    const p = programs.find(p => p.id === sel.value);
+    if (p && p.defaultPlace) $('evPlace').value = p.defaultPlace;
+    // 직전 기수 + 1 추천
+    if (p) { const last = monthEvents.filter(e => e.programId === p.id).map(e => Number(e.cohort) || 0); if (last.length) $('evCohort').value = Math.max(...last) + 1; }
+  }
+  $('eventModal').classList.remove('hidden');
+  if (ev && ev.mode === 'upload') {
+    setMode('upload');
+    try { busy(true); const url = await run('getBannerImage', token, ev.id); if (url) evState.uploadDataUrl = url; } catch (e) {} finally { busy(false); }
+  }
+  setMode(ev && ev.mode === 'upload' ? 'upload' : 'template');
+}
+$('evProgram').onchange = () => {
+  const p = programs.find(p => p.id === $('evProgram').value);
+  if (p && p.defaultPlace && !evState.id) $('evPlace').value = p.defaultPlace;
+  updatePreview();
+};
+evInputs.forEach(id => $(id).addEventListener('input', () => { if (id === 'evStart' && $('evEnd').value < $('evStart').value) $('evEnd').value = $('evStart').value; updatePreview(); }));
+$('evFile').onchange = async () => { const f = $('evFile').files[0]; evState.uploadDataUrl = f ? await readFile(f) : null; updatePreview(); };
+
+let previewSeq = 0;
+async function updatePreview() {
+  const seq = ++previewSeq, cv = $('evPreview'), ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, W, H); $('evPreviewHint').textContent = '';
+  try {
+    if (evState.mode === 'upload') {
+      if (!evState.uploadDataUrl) { $('evPreviewHint').textContent = '배너 이미지를 선택하세요.'; return; }
+      const img = await loadImage(evState.uploadDataUrl); if (seq !== previewSeq) return;
+      drawTemplate(ctx, img);
+    } else {
+      const p = programs.find(p => p.id === $('evProgram').value); if (!p) return;
+      const [img] = await Promise.all([templateImage(p.id), ensureFonts()]); if (seq !== previewSeq) return;
+      drawTemplate(ctx, img); drawFields(ctx, p.fields, evValues());
+    }
+  } catch (e) { $('evPreviewHint').textContent = '미리보기를 만들 수 없습니다: ' + e.message; }
+}
+function closeEvent() { $('eventModal').classList.add('hidden'); }
+$('evCancel').onclick = closeEvent;
+$('evDownload').onclick = () => {
+  const a = document.createElement('a'); a.href = $('evPreview').toDataURL('image/jpeg', 0.92);
+  a.download = '배너_' + ($('evStart').value || '') + '.jpg'; a.click();
+};
+$('evSave').onclick = async () => {
+  const v = evValues(), err = $('evErr'); err.textContent = '';
+  const need = [['startDate','시작일'],['startTime','운영 시작'],['endTime','운영 종료'],['manager','담당자명']];
+  if (evState.mode === 'template') need.push(['place','장소'],['school','학교명'],['grade','학년'],['count','인원']);
+  const miss = need.filter(([k]) => !v[k]).map(([, l]) => l);
+  if (evState.mode === 'template' && !$('evProgram').value) miss.unshift('프로그램');
+  if (evState.mode === 'upload' && !evState.uploadDataUrl) miss.unshift('배너 이미지');
+  if (evState.mode === 'upload' && !$('evProgramName').value.trim()) miss.unshift('프로그램명');
+  if (miss.length) { err.textContent = '입력해 주세요: ' + miss.join(', '); return; }
+  if (v.endDate < v.startDate) { err.textContent = '종료일이 시작일보다 빠릅니다.'; return; }
+  await updatePreview();
+  const p = programs.find(p => p.id === $('evProgram').value);
+  const data = Object.assign(v, {
+    id: evState.id, mode: evState.mode,
+    programId: evState.mode === 'template' ? p.id : '',
+    programName: evState.mode === 'template' ? p.name : $('evProgramName').value.trim(),
+    bannerDataUrl: $('evPreview').toDataURL('image/jpeg', 0.92)
+  });
+  try { busy(true); await run('saveEvent', token, data); closeEvent(); toast('저장했습니다. 입간판에는 5분 안에 반영됩니다.'); renderCalendar(); }
+  catch (e) { err.textContent = e.message; } finally { busy(false); }
+};
+$('evDelete').onclick = async () => {
+  if (!evState.id || !confirm('이 배너를 삭제할까요? 되돌릴 수 없습니다.')) return;
+  try { busy(true); await run('deleteEvent', token, evState.id); closeEvent(); toast('삭제했습니다.'); renderCalendar(); }
+  catch (e) { $('evErr').textContent = e.message; } finally { busy(false); }
+};
+
+/* ================================================================ 프로그램 */
+function renderPrograms() {
+  const list = $('plist'); list.innerHTML = '';
+  programs.forEach(p => {
+    const c = document.createElement('div'); c.className = 'pcard';
+    c.innerHTML = '<div class="thumb"></div><div class="name"></div>';
+    c.querySelector('.name').textContent = p.name;
+    templateImage(p.id).then(img => c.querySelector('.thumb').style.backgroundImage = 'url(' + img.src + ')').catch(() => {});
+    c.onclick = () => openProgram(p);
+    list.appendChild(c);
+  });
+  const n = document.createElement('div'); n.className = 'pcard new'; n.textContent = '+ 프로그램 추가'; n.onclick = () => openProgram(null);
+  list.appendChild(n);
+}
+
+let pg = { id: null, img: null, newTemplate: null, fields: [], sel: 0 };
+async function openProgram(p) {
+  $('pgErr').textContent = ''; $('pgFile').value = '';
+  pg = { id: p ? p.id : null, img: null, newTemplate: null, fields: JSON.parse(JSON.stringify(p && p.fields && p.fields.length ? p.fields : DEFAULT_FIELDS)), sel: 0 };
+  $('pgTitle').textContent = p ? '프로그램 수정' : '프로그램 추가';
+  $('pgName').value = p ? p.name : ''; $('pgPlace').value = p ? p.defaultPlace : '';
+  $('pgDelete').classList.toggle('hidden', !p);
+  $('progModal').classList.remove('hidden');
+  if (p) { try { busy(true); pg.img = await templateImage(p.id); } finally { busy(false); } }
+  renderFieldTable(); drawEditor();
+}
+$('pgFile').onchange = async () => {
+  const f = $('pgFile').files[0]; if (!f) return;
+  pg.newTemplate = await readFile(f); pg.img = await loadImage(pg.newTemplate);
+  if (Math.abs(pg.img.width / pg.img.height - W / H) > 0.02) $('pgErr').textContent = '참고: 템플릿 비율이 1080×1920(9:16)과 달라 남는 부분은 흐린 배경으로 채워집니다.';
+  drawEditor();
+};
+function renderFieldTable() {
+  const tb = $('pgFields'); tb.innerHTML = '';
+  pg.fields.forEach((f, i) => {
+    const def = FIELD_DEFS.find(d => d.key === f.key) || { label: f.key };
+    const tr = document.createElement('tr'); if (i === pg.sel) tr.className = 'sel';
+    tr.innerHTML = '<td><input type="checkbox" ' + (f.enabled !== false ? 'checked' : '') + ' data-k="enabled"></td><td><b>' + def.label + '</b></td>' +
+      '<td><input type="number" min="12" max="200" value="' + f.size + '" data-k="size" style="width:70px"></td>' +
+      '<td><select data-k="weight"><option value="400">보통</option><option value="700">굵게</option><option value="900">아주 굵게</option></select></td>' +
+      '<td><input type="color" value="' + f.color + '" data-k="color" style="width:46px;padding:2px"></td>' +
+      '<td><select data-k="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></td>';
+    tr.querySelector('[data-k=weight]').value = String(f.weight); tr.querySelector('[data-k=align]').value = f.align;
+    tr.querySelectorAll('[data-k]').forEach(inp => inp.oninput = inp.onchange = () => {
+      const k = inp.dataset.k; f[k] = k === 'enabled' ? inp.checked : (k === 'size' || k === 'weight') ? Number(inp.value) : inp.value; drawEditor();
+    });
+    tr.onclick = () => { pg.sel = i; document.querySelectorAll('#pgFields tr').forEach((r, j) => r.classList.toggle('sel', j === i)); drawBoxes(); };
+    tb.appendChild(tr);
+  });
+}
+async function drawEditor() {
+  const ctx = $('pgCanvas').getContext('2d');
+  ctx.fillStyle = '#EEF2F8'; ctx.fillRect(0, 0, W, H);
+  if (pg.img) drawTemplate(ctx, pg.img);
+  await ensureFonts(); drawFields(ctx, pg.fields, SAMPLE); drawBoxes();
+}
+function drawBoxes() {
+  const wrap = $('editorWrap'); wrap.querySelectorAll('.fbox').forEach(b => b.remove());
+  const k = 360 / W;
+  pg.fields.forEach((f, i) => {
+    if (f.enabled === false) return;
+    const b = document.createElement('div'); b.className = 'fbox' + (i === pg.sel ? ' sel' : '');
+    Object.assign(b.style, { left: f.x * k + 'px', top: f.y * k + 'px', width: f.w * k + 'px', height: f.h * k + 'px' });
+    b.innerHTML = '<span>' + (FIELD_DEFS.find(d => d.key === f.key) || {}).label + '</span><i></i>';
+    const drag = (e, resize) => {
+      e.preventDefault(); e.stopPropagation(); pg.sel = i;
+      const sx = e.clientX, sy = e.clientY, o = { x: f.x, y: f.y, w: f.w, h: f.h };
+      const move = ev => {
+        const dx = (ev.clientX - sx) / k, dy = (ev.clientY - sy) / k;
+        if (resize) { f.w = Math.max(40, Math.round(o.w + dx)); f.h = Math.max(30, Math.round(o.h + dy)); }
+        else { f.x = Math.round(Math.min(W - f.w, Math.max(0, o.x + dx))); f.y = Math.round(Math.min(H - f.h, Math.max(0, o.y + dy))); }
+        Object.assign(b.style, { left: f.x * k + 'px', top: f.y * k + 'px', width: f.w * k + 'px', height: f.h * k + 'px' });
+      };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); renderFieldTable(); drawEditor(); };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    };
+    b.onpointerdown = e => drag(e, false);
+    b.querySelector('i').onpointerdown = e => drag(e, true);
+    wrap.appendChild(b);
+  });
+}
+$('pgCancel').onclick = () => $('progModal').classList.add('hidden');
+$('pgSave').onclick = async () => {
+  const err = $('pgErr'); err.textContent = '';
+  if (!$('pgName').value.trim()) { err.textContent = '프로그램 이름을 입력하세요.'; return; }
+  if (!pg.id && !pg.newTemplate) { err.textContent = '템플릿 이미지를 올려주세요.'; return; }
+  try {
+    busy(true);
+    const id = await run('saveProgram', token, { id: pg.id, name: $('pgName').value.trim(), defaultPlace: $('pgPlace').value.trim(), fields: pg.fields, templateDataUrl: pg.newTemplate });
+    if (pg.newTemplate) templateCache.set(id, pg.newTemplate);
+    programs = await run('getPrograms', token);
+    $('progModal').classList.add('hidden'); renderPrograms(); toast('프로그램을 저장했습니다.');
+  } catch (e) { err.textContent = e.message; } finally { busy(false); }
+};
+$('pgDelete').onclick = async () => {
+  if (!pg.id || !confirm('이 프로그램을 삭제할까요? 이미 등록된 배너는 그대로 남습니다.')) return;
+  try { busy(true); await run('deleteProgram', token, pg.id); templateCache.delete(pg.id); programs = await run('getPrograms', token); $('progModal').classList.add('hidden'); renderPrograms(); toast('삭제했습니다.'); }
+  catch (e) { $('pgErr').textContent = e.message; } finally { busy(false); }
+};
+
+/* ================================================================ 설정 */
+$('changePwBtn').onclick = async () => {
+  if ($('newPw').value !== $('newPw2').value) { toast('새 비밀번호가 서로 다릅니다.'); return; }
+  try { busy(true); await run('changePassword', token, $('oldPw').value, $('newPw').value); toast('비밀번호를 바꿨습니다.'); ['oldPw','newPw','newPw2'].forEach(i => $(i).value = ''); }
+  catch (e) { toast(e.message); } finally { busy(false); }
+};
+
+/* ================================================================ 시작 */
+if (token) { busy(true); enterApp().catch(() => logout()).finally(() => busy(false)); }
+</script>
+</body>
+</html>

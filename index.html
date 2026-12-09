@@ -110,14 +110,28 @@
   function storeCache(list) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch (e) {} }
   function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '[]'); } catch (e) { return []; } }
 
+  const imageCache = new Map();   // 배너 id+버전 → 이미지(dataURL)
+
   async function load() {
-    const url = (C.bannerApi || 'banners.json') + ((C.bannerApi || '').includes('?') ? '&' : '?') + 't=' + Date.now();
+    const base = C.bannerApi ? C.bannerApi + '?api=banners' : 'banners.json';
+    const url = base + (base.includes('?') ? '&' : '?') + 't=' + Date.now();
     let list;
     try {
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       list = Array.isArray(data) ? data : (data.banners || []);
+      // 관리 시스템(Apps Script)에서 온 배너는 이미지를 따로 받아옴 (바뀐 것만)
+      for (const b of list) {
+        if (b.image || !b.id || !C.bannerApi || !isActive(b)) continue;
+        const key = b.id + '@' + (b.v || '');
+        if (!imageCache.has(key)) {
+          const r = await fetch(C.bannerApi + '?api=image&id=' + encodeURIComponent(b.id), { cache: 'no-store' });
+          const d = await r.json();
+          if (d.dataUrl) imageCache.set(key, d.dataUrl);
+        }
+        b.image = imageCache.get(key);
+      }
       storeCache(list);
       lastStatus = '불러오기 성공 ' + new Date().toLocaleTimeString('ko-KR');
     } catch (e) {
@@ -133,8 +147,8 @@
     if (params.get('mode') === 'banner' && !todays.length) {
       todays = [{ title: '테스트 배너', image: 'assets/test-banner.jpg' }];
     }
-    const key = JSON.stringify(todays.map(b => b.image));
-    if (key === JSON.stringify(banners.map(b => b.image))) { updateDebug(); return; }
+    const sig = (arr) => JSON.stringify(arr.map(b => (b.id || '') + '@' + (b.v || '') + '@' + (b.image || '').length));
+    if (sig(todays) === sig(banners)) { updateDebug(); return; }
     banners = todays;
     banners.length ? showBanners() : showDefault();
   }
