@@ -14,8 +14,11 @@ window.SIGNAGE_CONFIG = {
   bottomImage: 'assets/bottom.jpg', // 아래 이미지 (1080×364)
   video: 'assets/promo.mp4',        // 가운데 홍보영상
 
-  // 영상 맞춤 방식: 'contain' = 영상 전체가 보이게(위아래 검은 여백), 'cover' = 칸을 꽉 채우게(좌우가 잘림)
-  videoFit: 'cover',
+  // 영상 맞춤 방식: 'contain' = 전체가 보이게(위아래 검은 여백), 'cover' = 꽉 채우게(좌우가 잘림), 'blur' = 전체가 보이고 여백은 흐린 영상으로 채움
+  videoFit: 'blur',
+
+  // 영상 확대 배율 (1 = 원래 크기, 1.2 = 20% 확대 → 좌우가 조금 잘리고 위아래 여백이 줄어듦)
+  videoZoom: 1.2,
 
   // 매일 이 시각(0~23시)에 페이지를 새로 불러옵니다 (화면 업데이트·메모리 정리용)
   dailyReloadHour: 4

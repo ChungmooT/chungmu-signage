@@ -14,7 +14,10 @@
   /* 상시 화면: 위 384 + 영상 1172 + 아래 364 = 1920 */
   #default { display: flex; flex-direction: column; }
   #default .top    { height: 384px; }
-  #default .middle { height: 1172px; background: #000; }
+  #default .middle { height: 1172px; background: #000; position: relative; overflow: hidden; }
+  #default .middle video { position: relative; z-index: 1; }
+  #bgCanvas { position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px);
+              filter: blur(28px) brightness(.7) saturate(1.3); display: none; }
   #default .bottom { height: 364px; }
   #default img, #default video { width: 100%; height: 100%; display: block; }
   #default img   { object-fit: cover; }
@@ -35,7 +38,7 @@
 <body>
   <div id="default" class="screen">
     <div class="top"><img id="topImg" alt=""></div>
-    <div class="middle"><video id="video" muted autoplay loop playsinline preload="auto"></video></div>
+    <div class="middle"><canvas id="bgCanvas" width="54" height="59"></canvas><video id="video" muted autoplay loop playsinline preload="auto"></video></div>
     <div class="bottom"><img id="bottomImg" alt=""></div>
   </div>
 
@@ -60,7 +63,24 @@
   // ---------- 상시 화면 ----------
   $('topImg').src = C.topImage;
   $('bottomImg').src = C.bottomImage;
-  video.style.objectFit = C.videoFit || 'contain';
+  const fit = C.videoFit || 'contain';
+  video.style.objectFit = (fit === 'blur') ? 'contain' : fit;
+  if (C.videoZoom && C.videoZoom !== 1) video.style.transform = 'scale(' + C.videoZoom + ')';
+  if (fit === 'blur') startBlurBackground();
+
+  // 영상 위아래 빈 공간을 같은 영상의 흐린 확대본으로 채움 (작은 캔버스에 그려 CSS로 흐리게 → 가벼움)
+  function startBlurBackground() {
+    const cv = $('bgCanvas'), ctx = cv.getContext('2d');
+    cv.style.display = 'block';
+    function draw() {
+      if (!video.paused && video.videoWidth) {
+        const vw = video.videoWidth, vh = video.videoHeight, ca = cv.width / cv.height;
+        let sw = vw, sh = vw / ca; if (sh > vh) { sh = vh; sw = vh * ca; }
+        ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+      }
+    }
+    setInterval(draw, 100);  // 초당 10회면 충분
+  }
   video.src = C.video;
   video.addEventListener('error', () => setTimeout(() => { video.load(); video.play().catch(() => {}); }, 10000));
   video.addEventListener('stalled', () => video.play().catch(() => {}));
