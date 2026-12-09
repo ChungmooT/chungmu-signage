@@ -65,7 +65,8 @@
   $('bottomImg').src = C.bottomImage;
   const fit = C.videoFit || 'contain';
   video.style.objectFit = (fit === 'blur') ? 'contain' : fit;
-  if (C.videoZoom && C.videoZoom !== 1) video.style.transform = 'scale(' + C.videoZoom + ')';
+  const zoom = C.videoZoom || 1, stretchY = C.videoStretchY || 1;
+  if (zoom !== 1 || stretchY !== 1) video.style.transform = 'scale(' + zoom + ',' + (zoom * stretchY) + ')';
   if (fit === 'blur') startBlurBackground();
 
   // 영상 위아래 빈 공간을 같은 영상의 흐린 확대본으로 채움 (작은 캔버스에 그려 CSS로 흐리게 → 가벼움)
