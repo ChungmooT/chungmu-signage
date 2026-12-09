@@ -15,7 +15,7 @@ window.SIGNAGE_CONFIG = {
   video: 'assets/promo.mp4',        // 가운데 홍보영상
 
   // 영상 맞춤 방식: 'contain' = 영상 전체가 보이게(위아래 검은 여백), 'cover' = 칸을 꽉 채우게(좌우가 잘림)
-  videoFit: 'contain',
+  videoFit: 'cover',
 
   // 매일 이 시각(0~23시)에 페이지를 새로 불러옵니다 (화면 업데이트·메모리 정리용)
   dailyReloadHour: 4
