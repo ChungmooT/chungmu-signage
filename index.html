@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1080, initial-scale=1">
+<title>충무교육원 1층 입간판</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; cursor: none; }
+
+  .screen { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+  .hidden { display: none !important; }
+
+  /* 상시 화면: 위 384 + 영상 1172 + 아래 364 = 1920 */
+  #default { display: flex; flex-direction: column; }
+  #default .top    { height: 384px; }
+  #default .middle { height: 1172px; background: #000; }
+  #default .bottom { height: 364px; }
+  #default img, #default video { width: 100%; height: 100%; display: block; }
+  #default img   { object-fit: cover; }
+  #default video { object-fit: contain; }
+
+  /* 배너 전체화면 */
+  #banner { background: #000; }
+  #banner img { position: absolute; inset: 0; width: 100%; height: 100%;
+                object-fit: contain; opacity: 0; transition: opacity .8s; }
+  #banner img.show { opacity: 1; }
+
+  /* ?debug 를 붙이면 오른쪽 아래에 상태 표시 */
+  #debug { position: fixed; right: 16px; bottom: 16px; z-index: 9;
+           background: rgba(0,0,0,.7); color: #ff0; font: 24px/1.4 sans-serif;
+           padding: 8px 14px; border-radius: 8px; white-space: pre; }
+</style>
+</head>
+<body>
+  <div id="default" class="screen">
+    <div class="top"><img id="topImg" alt=""></div>
+    <div class="middle"><video id="video" muted autoplay loop playsinline preload="auto"></video></div>
+    <div class="bottom"><img id="bottomImg" alt=""></div>
+  </div>
+
+  <div id="banner" class="screen hidden"></div>
+  <div id="debug" class="hidden"></div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  const C = window.SIGNAGE_CONFIG;
+  const params = new URLSearchParams(location.search);
+  const DEBUG = params.has('debug');
+  const CACHE_KEY = 'signage-banners';
+
+  const $ = (id) => document.getElementById(id);
+  const video = $('video');
+  let banners = [];          // 오늘 표시할 배너 목록
+  let rotateTimer = null;
+  let current = -1;
+  let lastStatus = '시작';
+
+  // ---------- 상시 화면 ----------
+  $('topImg').src = C.topImage;
+  $('bottomImg').src = C.bottomImage;
+  video.style.objectFit = C.videoFit || 'contain';
+  video.src = C.video;
+  video.addEventListener('error', () => setTimeout(() => { video.load(); video.play().catch(() => {}); }, 10000));
+  video.addEventListener('stalled', () => video.play().catch(() => {}));
+
+  // ---------- 날짜 ----------
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function isToday(b) {
+    const t = todayStr();
+    const start = String(b.start || '').slice(0, 10);
+    const end = String(b.end || b.start || '').slice(0, 10);
+    return start && start <= t && t <= end;
+  }
+
+  // ---------- 데이터 불러오기 ----------
+  function storeCache(list) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch (e) {} }
+  function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '[]'); } catch (e) { return []; } }
+
+  async function load() {
+    const url = (C.bannerApi || 'banners.json') + ((C.bannerApi || '').includes('?') ? '&' : '?') + 't=' + Date.now();
+    let list;
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      list = Array.isArray(data) ? data : (data.banners || []);
+      storeCache(list);
+      lastStatus = '불러오기 성공 ' + new Date().toLocaleTimeString('ko-KR');
+    } catch (e) {
+      list = readCache();   // 인터넷이 끊기면 마지막으로 받은 목록 사용
+      lastStatus = '불러오기 실패, 저장본 사용 (' + e.message + ')';
+    }
+    apply(list);
+  }
+
+  // ---------- 화면 전환 ----------
+  function apply(list) {
+    let todays = list.filter(b => b && b.image && isToday(b));
+    if (params.get('mode') === 'banner' && !todays.length) {
+      todays = [{ title: '테스트 배너', image: 'assets/test-banner.jpg' }];
+    }
+    const key = JSON.stringify(todays.map(b => b.image));
+    if (key === JSON.stringify(banners.map(b => b.image))) { updateDebug(); return; }
+    banners = todays;
+    banners.length ? showBanners() : showDefault();
+  }
+
+  function showDefault() {
+    clearInterval(rotateTimer);
+    $('banner').classList.add('hidden');
+    $('banner').innerHTML = '';
+    $('default').classList.remove('hidden');
+    video.play().catch(() => {});
+    updateDebug();
+  }
+
+  function showBanners() {
+    const box = $('banner');
+    box.innerHTML = '';
+    banners.forEach(b => {
+      const img = new Image();
+      img.src = b.image;
+      img.alt = b.title || '';
+      img.onerror = () => { img.dataset.broken = '1'; };
+      box.appendChild(img);
+    });
+    $('default').classList.add('hidden');
+    box.classList.remove('hidden');
+    video.pause();
+    current = -1;
+    next();
+    clearInterval(rotateTimer);
+    if (banners.length > 1) rotateTimer = setInterval(next, (C.bannerSeconds || 10) * 1000);
+    updateDebug();
+  }
+
+  function next() {
+    const imgs = [...$('banner').querySelectorAll('img')];
+    if (!imgs.length) return;
+    const ok = imgs.filter(i => !i.dataset.broken);
+    if (!ok.length) { showDefault(); return; }  // 배너 이미지가 모두 깨지면 상시 화면으로
+    imgs.forEach(i => i.classList.remove('show'));
+    current = (current + 1) % ok.length;
+    ok[current].classList.add('show');
+  }
+
+  function updateDebug() {
+    if (!DEBUG) return;
+    const d = $('debug');
+    d.classList.remove('hidden');
+    d.textContent = new Date().toLocaleString('ko-KR') + '\n' +
+      (banners.length ? '배너 ' + banners.length + '장 표시 중' : '상시 화면') + '\n' + lastStatus;
+  }
+
+  // ---------- 주기 작업 ----------
+  load();
+  setInterval(load, (C.refreshMinutes || 5) * 60 * 1000);
+  if (DEBUG) setInterval(updateDebug, 1000);
+
+  // 매일 정해진 시각에 한 번 새로고침 (자정 날짜 변경은 위의 주기 확인에서 처리됨)
+  const nextReload = new Date();
+  nextReload.setHours(C.dailyReloadHour, 0, 0, 0);
+  if (nextReload <= new Date()) nextReload.setDate(nextReload.getDate() + 1);
+  setTimeout(() => location.reload(), nextReload - new Date());
+})();
+</script>
+</body>
+</html>
