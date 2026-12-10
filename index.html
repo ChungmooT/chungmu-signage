@@ -10,6 +10,7 @@
 
   .screen { position: absolute; inset: 0; width: 1080px; height: 1920px; }
   .hidden { display: none !important; }
+  body.boot #default { visibility: hidden; }
 
   /* 상시 화면: 위 384 + 영상 1172 + 아래 364 = 1920 */
   #default { display: flex; flex-direction: column; }
@@ -35,7 +36,7 @@
            padding: 8px 14px; border-radius: 8px; white-space: pre; }
 </style>
 </head>
-<body>
+<body class="boot">
   <div id="default" class="screen">
     <div class="top"><img id="topImg" alt=""></div>
     <div class="middle"><canvas id="bgCanvas" width="54" height="59"></canvas><video id="video" muted autoplay loop playsinline preload="auto" poster="assets/poster.jpg"></video></div>
@@ -46,6 +47,28 @@
   <div id="debug" class="hidden"></div>
 
 <script src="config.js"></script>
+<script>
+/* 안전 모드 (ES5): 본 스크립트가 오래된 브라우저에서 실패해도 상시 화면은 나오게 하고, ?debug 이면 오류를 화면에 표시 */
+window.SIGNAGE_VERSION = '2026-12-10b';
+window.__mainOk = false; window.__errors = [];
+window.onerror = function (msg, src, line) {
+  window.__errors.push(msg + ' (' + line + ')');
+  if (location.search.indexOf('debug') >= 0) {
+    var d = document.getElementById('debug');
+    if (d) { d.className = ''; d.textContent = 'v' + window.SIGNAGE_VERSION + '\n오류: ' + window.__errors.join('\n') + '\n' + navigator.userAgent; }
+  }
+};
+setTimeout(function () {
+  if (window.__mainOk) return;
+  var C = window.SIGNAGE_CONFIG || {};
+  var t = document.getElementById('topImg'), b = document.getElementById('bottomImg'), v = document.getElementById('video');
+  document.body.className = '';
+  if (t && !t.getAttribute('src')) t.src = C.topImage || 'assets/top.jpg';
+  if (b && !b.getAttribute('src')) b.src = C.bottomImage || 'assets/bottom.jpg';
+  if (v && !v.getAttribute('src')) { v.src = C.video || 'assets/promo.mp4'; try { v.play(); } catch (e) {} }
+  setTimeout(function () { location.reload(); }, 30 * 60 * 1000);   // 30분 뒤 다시 시도
+}, 4000);
+</script>
 <script>
 (function () {
   const C = window.SIGNAGE_CONFIG;
@@ -131,7 +154,7 @@
     if (!start || t < start || t > end) return false;
     if (t < end || !b.endTime) return true;
     const [hh, mm] = String(b.endTime).split(':').map(Number);
-    const cutoff = new Date(now); cutoff.setHours(hh, (mm || 0) + (C.bannerGraceMinutes ?? 60), 0, 0);
+    const cutoff = new Date(now); cutoff.setHours(hh, (mm || 0) + (C.bannerGraceMinutes != null ? C.bannerGraceMinutes : 60), 0, 0);
     return now < cutoff;
   }
 
@@ -172,6 +195,7 @@
 
   // ---------- 화면 전환 ----------
   function apply(list) {
+    document.body.classList.remove('boot');
     let todays = list.filter(b => b && b.image && isActive(b));
     if (params.get('mode') === 'banner' && !todays.length) {
       todays = [{ title: '테스트 배너', image: 'assets/test-banner.jpg' }];
@@ -225,11 +249,12 @@
     if (!DEBUG) return;
     const d = $('debug');
     d.classList.remove('hidden');
-    d.textContent = new Date().toLocaleString('ko-KR') + '\n' +
-      (banners.length ? '배너 ' + banners.length + '장 표시 중' : '상시 화면') + '\n' + lastStatus;
+    d.textContent = 'v' + window.SIGNAGE_VERSION + '  ' + new Date().toLocaleString('ko-KR') + '\n' +
+      (banners.length ? '배너 ' + banners.length + '장 표시 중' : '상시 화면') + '\n' + lastStatus + '\n' + navigator.userAgent.slice(0, 90);
   }
 
   // ---------- 주기 작업 ----------
+  setTimeout(() => document.body.classList.remove('boot'), 8000);  // 데이터가 늦으면 8초 뒤 상시 화면
   load();
   setInterval(load, (C.refreshMinutes || 5) * 60 * 1000);
   if (DEBUG) setInterval(updateDebug, 1000);
@@ -239,6 +264,7 @@
   nextReload.setHours(C.dailyReloadHour, 0, 0, 0);
   if (nextReload <= new Date()) nextReload.setDate(nextReload.getDate() + 1);
   setTimeout(() => location.reload(), nextReload - new Date());
+  window.__mainOk = true;
 })();
 </script>
 </body>
