@@ -4,7 +4,7 @@ window.SIGNAGE_CONFIG = {
   bannerApi: 'https://script.google.com/macros/s/AKfycbzoAc9KhGyqlTI3koZmXUCMTlg8oo9CvkJ7LTC8tlBfym_Uu4iOVcQl1Kg28A9Tg3cnDw/exec',
 
   // 배너 데이터를 다시 확인하는 간격 (분)
-  refreshMinutes: 5,
+  refreshMinutes: 1,
 
   // 같은 날 배너가 여러 장일 때 한 장당 보여주는 시간 (초)
   bannerSeconds: 10,

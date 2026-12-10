@@ -156,7 +156,7 @@
       <div class="card">
         <h3>입간판 화면</h3>
         <p class="hint" style="margin:0">입간판에 나가는 화면: <a href="https://chungmoot.github.io/chungmu-signage/?debug" target="_blank">chungmoot.github.io/chungmu-signage</a><br>
-          배너를 등록하면 입간판에는 5분 안에 반영됩니다.</p>
+          배너를 등록하면 입간판에는 1~2분 안에 반영됩니다.</p>
       </div>
     </div>
   </main>
@@ -493,7 +493,7 @@ $('evSave').onclick = async () => {
     programName: evState.mode === 'template' ? p.name : $('evProgramName').value.trim(),
     bannerDataUrl: $('evPreview').toDataURL('image/jpeg', 0.92)
   });
-  try { busy(true); await run('saveEvent', token, data); closeEvent(); toast('저장했습니다. 입간판에는 5분 안에 반영됩니다.'); renderCalendar(); }
+  try { busy(true); await run('saveEvent', token, data); closeEvent(); toast('저장했습니다. 입간판에는 1~2분 안에 반영됩니다.'); renderCalendar(); }
   catch (e) { err.textContent = e.message; } finally { busy(false); }
 };
 $('evDelete').onclick = async () => {
