@@ -91,6 +91,17 @@
   table.fields input, table.fields select { padding:5px 6px; }
   table.fields tr.sel { background:#FFF6EC; }
 
+  table.bulk { width:100%; border-collapse:collapse; font-size:13px; }
+  table.bulk th { position:sticky; top:0; background:#F5F7FB; z-index:1; }
+  table.bulk th, table.bulk td { padding:6px 6px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  table.bulk td.msg { white-space:normal; min-width:180px; }
+  table.bulk tr.bad td { color:#9A9FAD; }
+  table.bulk tr.bad td.msg { color:var(--red); }
+  table.bulk tr.dup td.msg { color:#B26B00; }
+  table.bulk tr.done td.msg { color:var(--teal); font-weight:700; }
+  .bulkwrap { max-height:52vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .progs { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .progs span { background:#EEF2F8; border-radius:6px; padding:3px 8px; font-size:12px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px; max-width:520px; margin-bottom:18px; }
   .card h3 { margin:0 0 14px; }
   #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-size:14px; z-index:30; }
@@ -130,6 +141,7 @@
         <button class="ghost" id="nextM">›</button>
         <button class="ghost" id="todayBtn">오늘</button>
         <div class="sp"></div>
+        <button class="ghost" id="bulkBtn">엑셀 일괄 등록</button>
         <button id="newEventBtn">+ 배너 등록</button>
       </div>
       <div class="cal" id="cal"></div>
@@ -207,6 +219,29 @@
       <div class="sp"></div>
       <button class="ghost" id="evCancel">닫기</button>
       <button id="evSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 엑셀 일괄 등록 창 ============ -->
+<div class="modal hidden" id="bulkModal">
+  <div class="sheet" style="width:min(1180px,100%)">
+    <h3>엑셀 일괄 등록</h3>
+    <div class="grid" style="grid-template-columns:1fr auto; align-items:end">
+      <div><label>엑셀 파일 (.xlsx 또는 .csv)</label><input type="file" id="bulkFile" accept=".xlsx,.csv"></div>
+      <div><a id="bulkTemplate" href="https://chungmoot.github.io/chungmu-signage/templates/%EB%B0%B0%EB%84%88%EC%9D%BC%EA%B4%84%EB%93%B1%EB%A1%9D%EC%96%91%EC%8B%9D.xlsx" target="_blank"><button class="ghost" type="button">양식 내려받기</button></a></div>
+    </div>
+    <div class="hint">한 줄이 배너 1개입니다. 프로그램명은 아래 등록된 이름과 같아야 합니다. 이미 등록된 배너(같은 프로그램·날짜·학교·학년·시작시간)는 건너뜁니다.
+      <div class="progs" id="bulkProgs"></div></div>
+    <div class="bulkwrap" style="margin-top:14px"><table class="bulk"><thead><tr>
+      <th><input type="checkbox" id="bulkAll" checked></th><th>줄</th><th>상태</th><th>프로그램</th><th>기수</th><th>날짜</th><th>시간</th><th>장소</th><th>학교</th><th>학년</th><th>대상</th><th>인원</th><th>담당자</th>
+    </tr></thead><tbody id="bulkRows"><tr><td colspan="13" class="msg" style="color:var(--sub)">엑셀 파일을 선택하면 여기에 미리보기가 나옵니다.</td></tr></tbody></table></div>
+    <div class="err" id="bulkErr"></div>
+    <div class="actions">
+      <div id="bulkSummary" class="hint" style="margin:0"></div>
+      <div class="sp"></div>
+      <button class="ghost" id="bulkClose">닫기</button>
+      <button id="bulkRun" disabled>등록</button>
     </div>
   </div>
 </div>
@@ -500,6 +535,208 @@ $('evDelete').onclick = async () => {
   if (!evState.id || !confirm('이 배너를 삭제할까요? 되돌릴 수 없습니다.')) return;
   try { busy(true); await run('deleteEvent', token, evState.id); closeEvent(); toast('삭제했습니다.'); renderCalendar(); }
   catch (e) { $('evErr').textContent = e.message; } finally { busy(false); }
+};
+
+/* ================================================================ 엑셀 일괄 등록 */
+// --- 엑셀(.xlsx) 읽기: 외부 라이브러리 없이 브라우저 기능(DecompressionStream)만 사용
+async function unzipEntries(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('엑셀(.xlsx) 파일이 아닙니다.');
+  const count = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const entries = {};
+  for (let i = 0; i < count; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const off = dv.getUint32(p + 42, true), name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    entries[name] = { method, csize, off };
+    p += 46 + nlen + elen + clen;
+  }
+  entries.read = async (name) => {
+    const e = entries[name]; if (!e) return null;
+    const start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true);
+    const data = u8.subarray(start, start + e.csize);
+    if (e.method === 0) return dec.decode(data);
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return dec.decode(await new Response(stream).arrayBuffer());
+  };
+  return entries;
+}
+function colIndex(ref) { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; }
+async function readXlsx(file) {
+  const z = await unzipEntries(await file.arrayBuffer());
+  const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
+  const ss = await z.read('xl/sharedStrings.xml');
+  const strings = ss ? [...xml(ss).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  // 첫 번째 시트 찾기
+  let sheetPath = 'xl/worksheets/sheet1.xml';
+  try {
+    const wb = xml(await z.read('xl/workbook.xml')), rels = xml(await z.read('xl/_rels/workbook.xml.rels'));
+    const first = wb.getElementsByTagName('sheet')[0];
+    const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const rel = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid);
+    if (rel) { const t = rel.getAttribute('Target'); sheetPath = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); }
+  } catch (e) {}
+  const sheet = xml(await z.read(sheetPath));
+  const rows = [];
+  [...sheet.getElementsByTagName('row')].forEach(r => {
+    const ri = Number(r.getAttribute('r')) - 1, row = [];
+    [...r.getElementsByTagName('c')].forEach(c => {
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+      let val = '';
+      if (t === 's') val = strings[Number(v && v.textContent)] || '';
+      else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
+      else if (v) val = (t === 'str' || t === 'b') ? v.textContent : Number(v.textContent);
+      row[colIndex(c.getAttribute('r'))] = val;
+    });
+    rows[ri] = row;
+  });
+  return Array.from(rows, r => r || []);
+}
+async function readCsv(file) {
+  const buf = await file.arrayBuffer();
+  let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('euc-kr').decode(buf); }
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// --- 값 변환
+function cellDate(v) {
+  if (v === '' || v == null) return '';
+  if (typeof v === 'number') { const d = new Date(Math.round((Math.floor(v) - 25569) * 864e5)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  const m = String(v).match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : 'X';
+}
+function cellTime(v) {
+  if (v === '' || v == null) return '';
+  if (typeof v === 'number') { const mins = Math.round((v % 1) * 1440); return pad(Math.floor(mins / 60) % 24) + ':' + pad(mins % 60); }
+  const s = String(v).trim();
+  let m = s.match(/^(오전|오후)?\s*(\d{1,2})\s*[:시]\s*(\d{1,2})?/);
+  if (!m) return 'X';
+  let h = Number(m[2]); if (m[1] === '오후' && h < 12) h += 12;
+  return pad(h) + ':' + pad(Number(m[3] || 0));
+}
+const norm = (s) => String(s || '').replace(/[\s·ㆍ•.\-()（）]/g, '').toLowerCase();
+const COLS = { program: ['프로그램명', '프로그램', '과정명'], cohort: ['기수'], start: ['시작일', '날짜', '일자'], end: ['종료일'],
+  startTime: ['운영시작', '시작시간', '시작'], endTime: ['운영종료', '종료시간', '종료'], place: ['장소'], school: ['학교명', '학교', '기관명'],
+  grade: ['학년'], audience: ['대상'], count: ['인원', '학생수', '인원수'], manager: ['담당자', '담당자명'] };
+
+let bulk = { rows: [], existing: [] };
+$('bulkBtn').onclick = () => {
+  bulk = { rows: [], existing: [] }; $('bulkFile').value = ''; $('bulkErr').textContent = ''; $('bulkSummary').textContent = '';
+  $('bulkRows').innerHTML = '<tr><td colspan="13" class="msg" style="color:var(--sub)">엑셀 파일을 선택하면 여기에 미리보기가 나옵니다.</td></tr>';
+  $('bulkProgs').innerHTML = programs.map(p => '<span>' + p.name + '</span>').join('') || '<span>(등록된 프로그램 없음)</span>';
+  $('bulkRun').disabled = true; $('bulkModal').classList.remove('hidden');
+};
+$('bulkClose').onclick = () => { $('bulkModal').classList.add('hidden'); renderCalendar(); };
+$('bulkAll').onchange = () => { bulk.rows.forEach(r => { if (r.ok) r.checked = $('bulkAll').checked; }); renderBulk(); };
+
+$('bulkFile').onchange = async () => {
+  const f = $('bulkFile').files[0]; if (!f) return;
+  $('bulkErr').textContent = '';
+  try {
+    busy(true);
+    if (/\.xls$/i.test(f.name)) throw new Error('예전 엑셀 형식(.xls)은 읽을 수 없습니다. 엑셀에서 "다른 이름으로 저장 → .xlsx"로 저장해 주세요.');
+    const raw = /\.csv$/i.test(f.name) ? await readCsv(f) : await readXlsx(f);
+    const hi = raw.findIndex(r => r.some(c => COLS.program.includes(String(c == null ? '' : c).replace(/\s|\*/g, ''))));
+    if (hi < 0) throw new Error('"프로그램명" 제목 줄을 찾을 수 없습니다. 양식을 내려받아 작성해 주세요.');
+    const head = raw[hi].map(c => String(c || '').replace(/\s|\*/g, ''));
+    const idx = {}; Object.entries(COLS).forEach(([k, names]) => { idx[k] = head.findIndex(h => names.includes(h)); });
+    const get = (r, k) => idx[k] >= 0 && r[idx[k]] != null ? r[idx[k]] : '';
+    const rows = [];
+    raw.slice(hi + 1).forEach((r, i) => {
+      if (!r.some(c => String(c).trim() !== '')) return;
+      const progName = String(get(r, 'program')).trim();
+      if (progName.startsWith('예시') || progName.startsWith('※')) return;
+      const p = programs.find(x => norm(x.name) === norm(progName));
+      const v = { line: hi + i + 2, programName: p ? p.name : progName, program: p, cohort: String(get(r, 'cohort')).replace(/[^\d]/g, ''),
+        startDate: cellDate(get(r, 'start')), endDate: cellDate(get(r, 'end')), startTime: cellTime(get(r, 'startTime')), endTime: cellTime(get(r, 'endTime')),
+        place: String(get(r, 'place')).trim() || (p ? p.defaultPlace : ''), school: String(get(r, 'school')).trim(), grade: String(get(r, 'grade')).trim(),
+        audience: idx.audience >= 0 ? String(get(r, 'audience')).trim() : '학생', count: String(get(r, 'count')).replace(/[^\d]/g, ''), manager: String(get(r, 'manager')).trim() };
+      if (!v.endDate) v.endDate = v.startDate;
+      if (/^\d+$/.test(v.grade)) v.grade += '학년';
+      const errs = [];
+      if (!p) errs.push('등록되지 않은 프로그램');
+      if (!v.startDate || v.startDate === 'X') errs.push('시작일 형식');
+      if (v.endDate === 'X') errs.push('종료일 형식'); else if (v.endDate < v.startDate) errs.push('종료일이 시작일보다 빠름');
+      if (!v.startTime || v.startTime === 'X') errs.push('운영시작'); if (!v.endTime || v.endTime === 'X') errs.push('운영종료');
+      ['place:장소', 'school:학교명', 'grade:학년', 'count:인원', 'manager:담당자'].forEach(x => { const [k, l] = x.split(':'); if (!v[k]) errs.push(l + ' 없음'); });
+      v.errors = errs; v.ok = !errs.length; rows.push(v);
+    });
+    if (!rows.length) throw new Error('등록할 줄이 없습니다.');
+    // 기존 배너와 중복 확인
+    const dates = rows.filter(r => r.ok).map(r => r.startDate).sort();
+    bulk.existing = dates.length ? await run('getEvents', token, dates[0], dates[dates.length - 1]) : [];
+    const key = (x) => [x.programId || (x.program && x.program.id), x.startDate, norm(x.school), norm(x.grade), x.startTime].join('|');
+    const exist = new Set(bulk.existing.map(key)), seen = new Set();
+    rows.forEach(r => {
+      if (!r.ok) return;
+      const k = key(r);
+      if (exist.has(k)) { r.dup = '이미 등록됨 → 건너뜀'; r.ok = false; }
+      else if (seen.has(k)) { r.dup = '파일 안에서 중복 → 건너뜀'; r.ok = false; }
+      seen.add(k); r.checked = r.ok;
+    });
+    bulk.rows = rows; renderBulk();
+  } catch (e) { $('bulkErr').textContent = e.message; bulk.rows = []; renderBulk(); }
+  finally { busy(false); }
+};
+
+function renderBulk() {
+  const tb = $('bulkRows'); tb.innerHTML = '';
+  bulk.rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = r.done ? 'done' : r.dup ? 'dup' : !r.ok ? 'bad' : '';
+    const status = r.done ? '✅ ' + r.done : r.fail ? '⚠️ ' + r.fail : r.dup ? '➖ ' + r.dup : r.errors.length ? '⚠️ ' + r.errors.join(', ') : '신규';
+    const when = r.startDate + (r.endDate && r.endDate !== r.startDate ? ' ~ ' + r.endDate.slice(5) : '');
+    const cells = [r.line, status, r.programName, r.cohort, when, (r.startTime || '') + '~' + (r.endTime || ''), r.place, r.school, r.grade, r.audience, r.count, r.manager];
+    tr.innerHTML = '<td><input type="checkbox"' + (r.checked ? ' checked' : '') + (r.ok && !r.done ? '' : ' disabled') + '></td>' +
+      cells.map((c, i) => '<td' + (i === 1 ? ' class="msg"' : '') + '></td>').join('');
+    cells.forEach((c, i) => tr.children[i + 1].textContent = c == null ? '' : c);
+    tr.querySelector('input').onchange = (e) => { r.checked = e.target.checked; summary(); };
+    tb.appendChild(tr);
+  });
+  summary();
+}
+function summary() {
+  const n = bulk.rows.filter(r => r.checked && r.ok && !r.done).length;
+  const bad = bulk.rows.filter(r => r.errors && r.errors.length).length, dup = bulk.rows.filter(r => r.dup).length;
+  $('bulkSummary').textContent = bulk.rows.length ? '전체 ' + bulk.rows.length + '줄 · 등록 예정 ' + n + '건 · 건너뜀 ' + dup + '건 · 오류 ' + bad + '건' : '';
+  $('bulkRun').disabled = !n; $('bulkRun').textContent = n ? n + '건 등록' : '등록';
+}
+$('bulkRun').onclick = async () => {
+  const todo = bulk.rows.filter(r => r.checked && r.ok && !r.done);
+  if (!todo.length) return;
+  $('bulkRun').disabled = true; $('bulkClose').disabled = true;
+  await ensureFonts();
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+  let okN = 0;
+  for (let i = 0; i < todo.length; i++) {
+    const r = todo[i];
+    $('bulkSummary').textContent = '등록 중… ' + (i + 1) + ' / ' + todo.length;
+    try {
+      const img = await templateImage(r.program.id);
+      ctx.clearRect(0, 0, W, H); drawTemplate(ctx, img); drawFields(ctx, r.program.fields, r);
+      await run('saveEvent', token, { mode: 'template', programId: r.program.id, programName: r.program.name, cohort: r.cohort,
+        startDate: r.startDate, endDate: r.endDate, startTime: r.startTime, endTime: r.endTime, place: r.place, school: r.school,
+        grade: r.grade, audience: r.audience, count: r.count, manager: r.manager, bannerDataUrl: cv.toDataURL('image/jpeg', 0.92) });
+      r.done = '등록 완료'; okN++;
+    } catch (e) { r.fail = '실패: ' + e.message; r.checked = false; }
+    renderBulk();
+  }
+  $('bulkClose').disabled = false;
+  $('bulkSummary').textContent = okN + '건 등록 완료' + (okN < todo.length ? ', ' + (todo.length - okN) + '건 실패' : '');
+  toast(okN + '건 등록했습니다.');
 };
 
 /* ================================================================ 프로그램 */
