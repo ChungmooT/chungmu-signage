@@ -38,7 +38,7 @@
 <body>
   <div id="default" class="screen">
     <div class="top"><img id="topImg" alt=""></div>
-    <div class="middle"><canvas id="bgCanvas" width="54" height="59"></canvas><video id="video" muted autoplay loop playsinline preload="auto"></video></div>
+    <div class="middle"><canvas id="bgCanvas" width="54" height="59"></canvas><video id="video" muted autoplay loop playsinline preload="auto" poster="assets/poster.jpg"></video></div>
     <div class="bottom"><img id="bottomImg" alt=""></div>
   </div>
 
@@ -85,6 +85,35 @@
   video.src = C.video;
   video.addEventListener('error', () => setTimeout(() => { video.load(); video.play().catch(() => {}); }, 10000));
   video.addEventListener('stalled', () => video.play().catch(() => {}));
+
+  // 이어서 재생: 페이지가 다시 열려도(입간판 재시작, 새로고침) 보던 위치부터 재생
+  const POS_KEY = 'signage-video-pos';
+  video.addEventListener('loadedmetadata', () => {
+    try {
+      const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      if (p && Date.now() - p.at < 15 * 60 * 1000 && p.t < video.duration - 2) video.currentTime = p.t;
+    } catch (e) {}
+    video.play().catch(() => {});
+  });
+  setInterval(() => {
+    if (!video.paused && video.currentTime > 0) {
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ t: video.currentTime, at: Date.now() })); } catch (e) {}
+    }
+  }, 5000);
+
+  // 감시: 상시 화면인데 영상이 멈춰 있으면 → 다시 재생 → 1분 지속 시 영상 다시 받기 → 3분 지속 시 페이지 새로고침
+  let lastT = -1, stuck = 0;
+  setInterval(() => {
+    if ($('default').classList.contains('hidden')) { stuck = 0; return; }
+    const moving = !video.paused && video.currentTime !== lastT;
+    lastT = video.currentTime;
+    if (moving) { stuck = 0; return; }
+    stuck++;
+    lastStatus = '영상 멈춤 감지 ' + stuck + '회';
+    video.play().catch(() => {});
+    if (stuck === 3) { video.load(); video.play().catch(() => {}); }
+    if (stuck >= 9) location.reload();
+  }, 20000);
 
   // ---------- 날짜 ----------
   function todayStr() {
